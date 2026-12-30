@@ -16,7 +16,7 @@ export const createCalendarController =
       today: unlockedToday,
       days: calendarDates(config.year).map((date) => {
         const unlocked = canReadPhoto(role, date, unlockedToday);
-        return { date, unlocked, hasPhoto: unlocked && present.has(date) };
+        return { date, unlocked, hasPhoto: present.has(date) };
       }),
     });
   };
