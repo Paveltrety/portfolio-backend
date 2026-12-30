@@ -25,7 +25,12 @@ app.use(express.json());
 
 app.use(
   cors({
-    origin: [process.env.CLIENT_ORIGIN || 'https://paveltrety.ru', 'http://localhost:5173', 'https://paveltrety-cover-letter.vercel.app'],
+    origin: [
+      process.env.CLIENT_ORIGIN || 'https://paveltrety.ru',
+      'http://localhost:5173',
+      'https://paveltrety-cover-letter.vercel.app',
+      'https://hidden-photos.vercel.app',
+    ],
     credentials: true,
   }),
 );
