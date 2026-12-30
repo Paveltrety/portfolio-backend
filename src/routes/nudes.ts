@@ -18,7 +18,7 @@ export function buildNudesRouter(config: NudesConfig, deps: NudesDependencies): 
   const router = Router();
   const today = () => localDate(deps.now?.() ?? new Date(), config.timeZone);
   const auth = createAuthController(config, deps);
-  const account = createAccountController(config, deps.auth);
+  const account = createAccountController();
   const calendar = createCalendarController(config, deps.photos, today);
   const photos = createPhotosController(config, deps.photos, today);
   const validateDate = requireDate(config.year);
@@ -46,7 +46,6 @@ export function buildNudesRouter(config: NudesConfig, deps: NudesDependencies): 
   router.put('/photos/:date', requireEditor, validateDate, writeLimit, requireImageType, parseImage, photos.save);
   router.delete('/photos/:date', requireEditor, validateDate, writeLimit, photos.remove);
   router.delete('/photos', requireEditor, writeLimit, photos.removeAll);
-  router.put('/access/viewer', requireEditor, writeLimit, express.json({ limit: '1kb', inflate: false }), account.setViewerAccess);
 
   router.use(notFound, handleNudesError);
   return router;

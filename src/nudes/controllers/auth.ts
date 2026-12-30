@@ -8,11 +8,7 @@ import { getBearerToken, pkceChallenge, randomToken, tokenFormat } from '../toke
 import { NudesDependencies } from '../types';
 
 export function createAuthController(config: NudesConfig, { auth, exchangeCode = exchangeTelegramCode }: NudesDependencies) {
-  const getAllowedRole = async (telegramId: string) => {
-    const role = roleForId(telegramId, config.viewerId, config.editorId);
-    if (role === 'viewer' && !(await auth.viewerEnabled())) return null;
-    return role;
-  };
+  const getAllowedRole = (telegramId: string) => roleForId(telegramId, config.viewerId, config.editorId);
 
   const redirectWithGrant = async (res: Response, browserSession: BrowserSession, clientChallenge: string) => {
     // The URL contains only a short-lived PKCE-bound grant, never a reusable access token.
@@ -64,7 +60,7 @@ export function createAuthController(config: NudesConfig, { auth, exchangeCode =
       return;
     }
 
-    if (!(await getAllowedRole(telegramId))) {
+    if (!getAllowedRole(telegramId)) {
       res.redirect(303, `${config.frontendOrigin}/?auth=denied`);
       return;
     }
@@ -86,7 +82,7 @@ export function createAuthController(config: NudesConfig, { auth, exchangeCode =
 
     const resumeToken = getCookie(req, RESUME_COOKIE);
     const browserSession = resumeToken && (await auth.getBrowserSession(resumeToken));
-    if (!browserSession || !(await getAllowedRole(browserSession.telegramId))) {
+    if (!browserSession || !getAllowedRole(browserSession.telegramId)) {
       if (resumeToken) await auth.deleteBrowserSession(resumeToken);
       res.clearCookie(RESUME_COOKIE, resumeCookieOptions);
       res.redirect(303, `${config.frontendOrigin}/?auth=required`);
@@ -109,7 +105,7 @@ export function createAuthController(config: NudesConfig, { auth, exchangeCode =
       return;
     }
 
-    const role = await getAllowedRole(grant.telegramId);
+    const role = getAllowedRole(grant.telegramId);
     if (!role) {
       res.status(403).json({ message: 'Forbidden' });
       return;

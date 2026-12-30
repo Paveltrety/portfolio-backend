@@ -16,7 +16,7 @@ export const requireAuth =
     }
 
     const role = roleForId(telegramId, config.viewerId, config.editorId);
-    if (!role || (role === 'viewer' && !(await auth.viewerEnabled()))) {
+    if (!role) {
       res.status(403).json({ message: 'Forbidden' });
       return;
     }

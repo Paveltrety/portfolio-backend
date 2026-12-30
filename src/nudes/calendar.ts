@@ -3,19 +3,22 @@ import dayjs from '../utils/dayjs';
 export type NudesRole = 'viewer' | 'editor';
 
 const DATE_FORMAT = 'YYYY-MM-DD';
-const JANUARY = 0;
+
+const calendarStart = (year: number) => `${year - 1}-12-30`;
+const calendarEnd = (year: number) => `${year}-01-31`;
 
 // Keep calendar days independent of the server's local time zone.
 const parseDate = (date: string) => dayjs.utc(date, DATE_FORMAT, true);
 
 export const calendarDates = (year: number) => {
-  const start = parseDate(`${year}-01-01`);
-  return Array.from({ length: start.daysInMonth() }, (_, index) => start.add(index, 'day').format(DATE_FORMAT));
+  const start = parseDate(calendarStart(year));
+  const end = parseDate(calendarEnd(year));
+  return Array.from({ length: end.diff(start, 'day') + 1 }, (_, index) => start.add(index, 'day').format(DATE_FORMAT));
 };
 
 export const validCalendarDate = (date: string, year: number) => {
   const parsed = parseDate(date);
-  return parsed.isValid() && parsed.year() === year && parsed.month() === JANUARY;
+  return parsed.isValid() && date >= calendarStart(year) && date <= calendarEnd(year);
 };
 
 export const localDate = (now: Date, timeZone: string) => dayjs(now).tz(timeZone).format(DATE_FORMAT);

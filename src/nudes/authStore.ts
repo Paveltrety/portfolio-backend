@@ -24,11 +24,6 @@ interface Session {
   telegramId: string;
   expiresAt: Date;
 }
-interface Access {
-  _id: string;
-  enabled: boolean;
-}
-
 export interface BrowserSession {
   sessionHash: string;
   telegramId: string;
@@ -46,8 +41,6 @@ export interface AuthStore {
   issueAccessToken(sessionHash: string, telegramId: string, token: string): Promise<Date | null>;
   sessionUser(token: string): Promise<string | null>;
   deleteSession(token: string): Promise<void>;
-  viewerEnabled(): Promise<boolean>;
-  setViewerEnabled(enabled: boolean, viewerId: string): Promise<void>;
 }
 
 // Reuse the application's existing connection. Keep the private collections separate.
@@ -94,18 +87,7 @@ export async function createAuthStore(connection: Connection): Promise<AuthStore
     ),
     'nudes_sessions',
   );
-  const access = connection.model<Access>(
-    'NudesAccess',
-    new Schema<Access>(
-      {
-        _id: { type: String, required: true },
-        enabled: { type: Boolean, required: true },
-      },
-      schemaOptions,
-    ),
-    'nudes_access',
-  );
-  await Promise.all([login.createIndexes(), grant.createIndexes(), session.createIndexes(), access.createIndexes()]);
+  await Promise.all([login.createIndexes(), grant.createIndexes(), session.createIndexes()]);
 
   return {
     async createLogin(state, verifier, clientChallenge) {
@@ -161,13 +143,6 @@ export async function createAuthStore(connection: Connection): Promise<AuthStore
     },
     async deleteSession(token) {
       await session.deleteOne({ tokenHash: tokenHash(token) });
-    },
-    async viewerEnabled() {
-      return (await access.findById('viewer').lean())?.enabled !== false;
-    },
-    async setViewerEnabled(enabled, viewerId) {
-      await access.updateOne({ _id: 'viewer' }, { $set: { enabled } }, { upsert: true });
-      if (!enabled) await Promise.all([session.deleteMany({ telegramId: viewerId }), grant.deleteMany({ telegramId: viewerId })]);
     },
   };
 }
