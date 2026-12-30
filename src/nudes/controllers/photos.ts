@@ -23,6 +23,7 @@ export function createPhotosController(config: NudesConfig, photos: NudesDepende
 
   const save: RequestHandler = async (req, res) => {
     if (!Buffer.isBuffer(req.body)) {
+      console.warn('[nudes] Upload rejected: Missing image body');
       res.status(400).json({ message: 'Missing image' });
       return;
     }

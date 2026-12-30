@@ -8,6 +8,7 @@ export const requireDate =
   (year: number): RequestHandler =>
   (req, res, next) => {
     if (typeof req.params.date !== 'string' || !validCalendarDate(req.params.date, year)) {
+      if (req.method === 'PUT') console.warn('[nudes] Upload rejected: Invalid calendar date');
       res.status(400).json({ message: 'Invalid calendar date' });
       return;
     }
@@ -16,6 +17,7 @@ export const requireDate =
 
 export const requireImageType: RequestHandler = (req, res, next) => {
   if (!IMAGE_TYPES.includes(req.get('Content-Type') ?? '')) {
+    console.warn('[nudes] Upload rejected: Unsupported image content type');
     res.status(415).json({ message: 'Use JPEG, PNG or WebP' });
     return;
   }

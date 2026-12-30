@@ -5,6 +5,7 @@ import path from 'node:path';
 import { calendarDates, validCalendarDate } from './calendar';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_INPUT_PIXELS = 25_000_000;
 const MAX_STORED_BYTES = MAX_UPLOAD_BYTES + 32;
 const MAGIC = Buffer.from('NDS1');
 const IV_LENGTH = 12;
@@ -16,23 +17,37 @@ export class InvalidPhotoError extends Error {}
 export async function sanitizePhoto(input: Buffer, contentType: string): Promise<Buffer> {
   const formats: Record<string, string> = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' };
   const format = formats[contentType];
-  if (!format || !input.length || input.length > MAX_UPLOAD_BYTES) throw new InvalidPhotoError('Invalid photo');
+  if (!format) throw new InvalidPhotoError(`Unsupported image content type: ${contentType}`);
+  if (!input.length) throw new InvalidPhotoError('Empty image');
+  if (input.length > MAX_UPLOAD_BYTES) throw new InvalidPhotoError(`Image exceeds upload size limit: ${input.length}`);
   // Load the native image library only when the private service processes an upload.
   const { default: sharp } = await import('sharp');
   try {
-    const image = sharp(input, { limitInputPixels: 25_000_000, failOn: 'warning', animated: false });
+    const image = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'warning', animated: false });
     const metadata = await image.metadata();
-    if (metadata.format !== format || (metadata.pages ?? 1) !== 1) throw new Error('Unsupported image');
+    if (metadata.format !== format) throw new InvalidPhotoError(`Image format does not match Content-Type: ${metadata.format}`);
+    if ((metadata.pages ?? 1) !== 1) throw new InvalidPhotoError('Animated or multi-page images are not supported');
+    if (metadata.width && metadata.height && metadata.width * metadata.height > MAX_INPUT_PIXELS) {
+      throw new InvalidPhotoError('Image exceeds 25 megapixels');
+    }
     const result = await image
       .rotate()
       .resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true })
       .flatten({ background: '#ffffff' })
       .jpeg({ quality: 87 })
       .toBuffer();
-    if (!result.length || result.length > MAX_UPLOAD_BYTES) throw new Error('Image size exceeded');
+    if (!result.length || result.length > MAX_UPLOAD_BYTES) throw new InvalidPhotoError('Processed image exceeds size limit');
     return result;
-  } catch {
-    throw new InvalidPhotoError('Invalid or unsupported photo');
+  } catch (error) {
+    if (error instanceof InvalidPhotoError) throw error;
+    // Map known decoder failures to fixed messages, never expose raw libvips errors.
+    if (error instanceof Error && error.message.includes('Input image exceeds pixel limit')) {
+      throw new InvalidPhotoError('Image exceeds 25 megapixels');
+    }
+    if (error instanceof Error && error.message.includes('Warning treated as error due to failOn setting')) {
+      throw new InvalidPhotoError('Image decoder reported a warning');
+    }
+    throw new InvalidPhotoError('Image decoding failed');
   }
 }
 
